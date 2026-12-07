@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -16,24 +16,15 @@ import { FormError, FormSuccess } from "@/components/ui-components"
 import { SiteLayout } from "@/components/site-layout"
 import { loginSchema } from "@/lib/validations/auth"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
-import FirebaseService from "@/app/Services/firebase/FirebaseService"
-import '../../globals.css'
+import AuthService from "@/app/Services/authService"
 import StorageNavegador from "@/app/Services/StorageNavegador"
+import '../../globals.css'
 
 type LoginFormValues = z.infer<typeof loginSchema>
 
-export default function LoginPage() {
-  setTimeout(() => {
-    const user = StorageNavegador.getItemWithExpiry("user");
-    if (user) {
-      if (user && typeof user === "object" && "rol" in user && ((user as any).rol !== "admin" && (user as any).rol !== "admin2" && (user as any).rol !== "desarrollador")) {
-        router.push("/pages/client/dashboard")
-      } else {
-        router.push("/pages/admin/dashboard")
-      }
-    }
-  })
+const ADMIN_ROLES = ["admin", "admin2", "desarrollador"]
 
+export default function LoginPage() {
   const router = useRouter()
   const [error, setError] = useState<string | undefined>("")
   const [success, setSuccess] = useState<string | undefined>("")
@@ -43,6 +34,55 @@ export default function LoginPage() {
   const [resetEmail, setResetEmail] = useState("")
   const [resetMsg, setResetMsg] = useState<string | null>(null)
   const [resetError, setResetError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    async function checkExistingSession() {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search)
+        if (params.get("error")) {
+          return
+        }
+      }
+
+      const user = StorageNavegador.getItemWithExpiry<any>("user")
+      if (!user) return
+
+      const session = await AuthService.getSession()
+      if (!active) return
+
+      if (!session?.user) {
+        localStorage.removeItem("user")
+        return
+      }
+
+      let normalizedRole = typeof user.rol === "string" ? user.rol.trim() : ""
+      try {
+        const freshRoleData = await AuthService.fetchUserRole()
+        if (!active) return
+        normalizedRole = (freshRoleData.rol || "").trim()
+        if (normalizedRole && normalizedRole !== user.rol) {
+          StorageNavegador.saveToLocalStorageWithExpiry(
+            "user",
+            { ...user, rol: normalizedRole },
+            24 * 60 * 60 * 1000
+          )
+        }
+      } catch {
+        // Mantener el rol almacenado si falla la consulta
+      }
+
+      if (ADMIN_ROLES.includes(normalizedRole)) {
+        router.replace("/pages/admin/dashboard")
+      } else if (normalizedRole === "estudiante") {
+        router.replace("/pages/client/dashboard")
+      }
+    }
+    checkExistingSession()
+    return () => {
+      active = false
+    }
+  }, [router])
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -59,24 +99,22 @@ export default function LoginPage() {
     setIsPending(true)
 
     try {
-      // Autenticación real con FirebaseService
-      const result = await FirebaseService.loginWithEmailAndPasword(values.email, values.password, "");
-      if (result === true) {
-        setError("Credenciales incorrectas o error de autenticación. Por favor, inténtalo de nuevo.")
-        setIsPending(false)
-        return;
+      const user = await AuthService.login(values.email, values.password)
+      const normalizedRole = (user.rol || "").trim()
+      if (ADMIN_ROLES.includes(normalizedRole)) {
+        setSuccess("Has iniciado sesión correctamente")
+        router.push("/pages/admin/dashboard")
+      } else if (normalizedRole === "estudiante") {
+        setSuccess("Has iniciado sesión correctamente")
+        router.push("/pages/client/dashboard")
+      } else {
+        setError(`Tu cuenta tiene un rol no reconocido ("${normalizedRole}"). Contacta al administrador.`)
       }
-      setSuccess("Has iniciado sesión correctamente")
-      setTimeout(() => {
-        const user = StorageNavegador.getItemWithExpiry("user");
-        if (user && typeof user === "object" && "rol" in user && (user as any).rol !== "admin") {
-          router.push("/pages/dashboard")
-        } else {
-          router.push("/pages/admin")
-        }
-      })
-    } catch (error) {
-      setError("Credenciales incorrectas. Por favor, inténtalo de nuevo.")
+    } catch (err: any) {
+      setError(
+        err?.message ||
+          "Credenciales incorrectas o error de autenticación. Por favor, inténtalo de nuevo."
+      )
     } finally {
       setIsPending(false)
     }
@@ -117,7 +155,8 @@ export default function LoginPage() {
                   setResetMsg(null)
                   setResetError(null)
                   try {
-                    await FirebaseService.resetPassword(resetEmail)
+                    const redirectTo = `${window.location.origin}/pages/reset-password`
+                    await AuthService.requestPasswordReset(resetEmail, redirectTo)
                     setResetMsg("¡Correo de recuperación enviado!")
                     setTimeout(() => {
                       setShowReset(false)
@@ -125,11 +164,11 @@ export default function LoginPage() {
                       setResetError(null)
                     }, 1200)
                   } catch (err: any) {
-                    setResetError("No se pudo enviar el correo. Verifica el email.")
+                    setResetError(err?.message || "No se pudo enviar el correo. Verifica el email.")
                   }
                 }}
                 className="w-full"
-                disabled={resetMsg !== null}
+                disabled={resetMsg !== null || !resetEmail.trim()}
               >
                 {resetMsg ? "Enviado" : "Enviar"}
               </Button>

@@ -17,12 +17,10 @@ import { SiteLayout } from "@/components/site-layout"
 import { registerSchema } from "@/lib/validations/auth"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { registerUsuario } from "../../Services/usuarioService"
-import FirebaseService from "@/app/Services/firebase/FirebaseService"
+import AuthService from "@/app/Services/authService"
+import StorageService from "@/app/Services/storageService"
 
 import '@/app/globals.css'
-import StorageNavegador from "@/app/Services/StorageNavegador"
-
-import Users from "@/app/models/User"
 import { getCarreras } from "@/app/Services/carreraService"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 
@@ -70,33 +68,40 @@ export default function RegisterPage() {
     setIsPending(true)
 
     try {
-      // Registrar usuario en Firebase y se almacenan sus credenciales en el localstorage
-      await FirebaseService.registerWithEmailAndPassword(values.email, values.password, values.firstName,null)
+      // 1. Crear cuenta en Better Auth
+      await AuthService.registerAccount(values.email, values.password)
 
-      const user = StorageNavegador.getItemWithExpiry("user") as Users;
-      // Subir imagen a Firebase Storage si existe
-      let profileImageUrl = ""
-      if (file && user?.uid) {
-        const userUid = user?.uid ?? "";
-        profileImageUrl = (await FirebaseService.uploadFile(file, userUid, "user.png")) ?? ""
+      // 2. Iniciar sesión temporal para autenticar la creación del perfil
+      await AuthService.signInSession(values.email, values.password)
+
+      // 3. Subir imagen a RustFS si existe
+      let profileImageUrl = "/placeholder-user.jpg"
+      if (file) {
+        const uploadedUrl = await StorageService.uploadFile(file, "usuarios")
+        if (!uploadedUrl) {
+          throw new Error("No se pudo subir la foto de perfil. Inténtalo de nuevo.")
+        }
+        profileImageUrl = uploadedUrl
       }
 
-      const response = await registerUsuario({
+      // 4. Crear el perfil en Personas vinculado al ID de Better Auth
+      await registerUsuario({
         nombres: values.firstName,
         apellidos: values.lastName,
-        correo: values.email,
+        correo: values.email.trim().toLowerCase(),
         telefono: values.telefono,
         direccion: values.direccion,
         rol: "estudiante",
-        carrera: selectedCarrera === "" ? null : selectedCarrera,
+        ...(selectedCarrera ? { carrera: selectedCarrera } : {}),
         estado: "activo",
         url_foto: profileImageUrl,
       })
 
+      // 5. Cerrar la sesión temporal y redirigir al login
+      await AuthService.logout()
+
       setSuccess("Tu cuenta ha sido creada correctamente")
-      setTimeout(() => {
-        router.push("/pages/login")
-      })
+      router.push("/pages/login")
     } catch (error: any) {
       setError(error.message || "Error al registrar el usuario")
     } finally {
