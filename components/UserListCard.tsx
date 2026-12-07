@@ -18,13 +18,13 @@ import {
 
 
 interface User {
-    uid_firebase: string;
+    authUserId: string;
     nombres: string;
     apellidos: string;
     correo: string;
     telefono?: string;
-    estado: string;
-    fechaCreacion: string;
+    estado?: string;
+    fechaCreacion?: string | null;
 }
 
 interface Props {
@@ -95,7 +95,7 @@ export const UserListCard = ({
                                 </TableHeader>
                                 <TableBody>
                                     {usuarios.map((usuario) => (
-                                        <TableRow key={usuario.uid_firebase}>
+                                        <TableRow key={usuario.authUserId}>
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
                                                     <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
@@ -106,7 +106,7 @@ export const UserListCard = ({
                                                             {usuario.nombres} {usuario.apellidos}
                                                         </p>
                                                         <p className="text-sm text-muted-foreground">
-                                                            ID: {usuario.uid_firebase}
+                                                            ID: {usuario.authUserId}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -131,7 +131,7 @@ export const UserListCard = ({
                                             <TableCell>
                                                 <Badge
                                                     variant={
-                                                        usuario.estado === "activo"
+                                                        (usuario.estado || "activo") === "activo"
                                                             ? "default"
                                                             : "secondary"
                                                     }
@@ -143,9 +143,9 @@ export const UserListCard = ({
                                                 <div className="flex items-center gap-1 text-sm">
                                                     <Calendar className="h-3 w-3" />
                                                     <span>
-                                                        {new Date(
-                                                            usuario.fechaCreacion
-                                                        ).toLocaleDateString()}
+                                                        {usuario.fechaCreacion
+                                                            ? new Date(usuario.fechaCreacion).toLocaleDateString()
+                                                            : "-"}
                                                     </span>
                                                 </div>
                                             </TableCell>

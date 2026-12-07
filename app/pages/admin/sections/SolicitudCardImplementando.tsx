@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import StorageNavegador from "@/app/Services/StorageNavegador";
 import CommitsModal from './CommitsModal';
 
 interface Props {
@@ -27,14 +26,12 @@ export default function SolicitudCardImplementando({ solicitud, onChange, onSucc
 
   const marcarComoCompletado = async (repo: 'backend' | 'frontend') => {
     setLoading(true);
-    const idTokenString = StorageNavegador.getItemWithExpiry("user");
-    const token = (idTokenString && typeof idTokenString === 'object' && 'token' in idTokenString) ? idTokenString.token : undefined;
     const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/solicitud/completar/${solicitud.idSolicitud}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
       },
+      credentials: 'include',
       body: JSON.stringify({ repo }),
     });
     if (res.ok) {

@@ -18,21 +18,20 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react"
-import { deleteUsuario, registerUsuario } from "@/app/Services/usuarioService"
-import FirebaseService from "@/app/Services/firebase/FirebaseService"
+import { deleteUsuario } from "@/app/Services/usuarioService"
 import { UserListCard } from "@/components/UserListCard"
 import { FormularioCrearUsuario } from "@/components/FormularioCrearUsuario"
 
 // Tipos
 interface Usuario {
-  uid_firebase: string
+  authUserId: string
   nombres: string
   apellidos: string
   correo: string
   telefono?: string
-  rol: string
-  estado: "Activo" | "Inactivo"
-  fechaCreacion: string
+  rol?: string
+  estado?: string
+  fechaCreacion?: string | null
   ultimoAcceso?: string
 }
 
@@ -48,54 +47,41 @@ interface FormularioUsuario {
 
 // Servicio para usuarios
 class UsuarioService {
-  private static getAuthHeaders(): HeadersInit {
-    const userStr = typeof window !== "undefined" ? localStorage.getItem("user") : null
-    let token = ""
+  static async crearUsuario(usuario: Omit<FormularioUsuario, "confirmarContraseña">): Promise<void> {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/admin/usuarios`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        nombres: usuario.nombres,
+        apellidos: usuario.apellidos,
+        correo: usuario.correo,
+        telefono: usuario.telefono,
+        password: usuario.contraseña,
+        rol: usuario.rol,
+      }),
+    })
 
-    if (userStr) {
-      try {
-        const user = JSON.parse(userStr)
-        token = user.token || ""
-      } catch (error) {
-        console.error("Error parsing user from storage:", error)
-      }
-    }
-
-    return {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    }
-  }
-
-  static async crearUsuario(usuario: Omit<FormularioUsuario, "confirmarContraseña">): Promise<boolean> {
-    const token = await FirebaseService.registerWithEmailAndPassword(usuario.correo, usuario.contraseña, usuario.nombres, usuario.rol, true);
-    const { contraseña, ...data } = usuario
-    const useaAlmacenar = {
-      ...data,
-      url_foto: " ",
-      estado: "activo",
-      direccion: " "
-    }
-    if (!token) {
-      throw new Error("No se pudo registrar al usuario. Por favor, intente nuevamente.");
-    }
-    const response = await registerUsuario(useaAlmacenar, token);
     if (!response.ok) {
-      return true;
+      const errorData = await response.json().catch(() => ({}))
+      const msg = Array.isArray(errorData?.message)
+        ? errorData.message.join(", ")
+        : errorData?.message
+      throw new Error(msg || "No se pudo registrar al usuario. Por favor, intente nuevamente.")
     }
-    return false;
   }
 
-  static async obtenerUsuarios(): Promise<{ usersAdmin: Usuario[], usersDesarrolladores: Usuario[] }> {
+  static async obtenerUsuarios(): Promise<{ usersAdmin: Usuario[]; usersDesarrolladores: Usuario[] }> {
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/admin/usuarrios-admin`, {
-        headers: this.getAuthHeaders(),
+        credentials: "include",
       })
 
       if (!response.ok) {
         throw new Error("Error al obtener usuarios")
       }
-      console.log("Response:", response)
       return response.json()
     } catch (error) {
       console.error("Error al obtener usuarios:", error)
@@ -105,18 +91,13 @@ class UsuarioService {
 
   static async eliminarUsuario(id: string): Promise<boolean> {
     try {
-      const response = await deleteUsuario(id);
-      if (!response.ok) {
-        throw new Error("Error al eliminar usuario")
-      }
-
+      await deleteUsuario(id)
       return true
     } catch (error) {
       console.error("Error al eliminar usuario:", error)
       throw new Error("No se pudo eliminar el usuario")
     }
   }
-
 }
 
 export default function CrearUsuariosAdmin() {
@@ -127,7 +108,7 @@ export default function CrearUsuariosAdmin() {
   const [error, setError] = useState<string | null>(null)
   const [mostrarContraseña, setMostrarContraseña] = useState(false)
   const [mostrarConfirmarContraseña, setMostrarConfirmarContraseña] = useState(false)
-  const [modalEliminar, setModalEliminar] = useState<{ visible: boolean; usuario: any | null }>({
+  const [modalEliminar, setModalEliminar] = useState<{ visible: boolean; usuario: Usuario | null }>({
     visible: false,
     usuario: null,
   })
@@ -224,7 +205,7 @@ export default function CrearUsuariosAdmin() {
         telefono: "",
         contraseña: "",
         confirmarContraseña: "",
-        rol: "Administrador",
+        rol: "admin2",
       })
       setErroresValidacion({})
 
@@ -246,7 +227,7 @@ export default function CrearUsuariosAdmin() {
     if (!modalEliminar.usuario) return
 
     try {
-      await UsuarioService.eliminarUsuario(modalEliminar.usuario.uid_firebase)
+      await UsuarioService.eliminarUsuario(modalEliminar.usuario.authUserId)
       toast({
         title: "Usuario eliminado",
         description: "El usuario ha sido eliminado correctamente",
@@ -263,10 +244,8 @@ export default function CrearUsuariosAdmin() {
     }
   }
 
-
   const handleInputChange = (field: keyof FormularioUsuario, value: string) => {
     setFormulario((prev) => ({ ...prev, [field]: value }))
-    // Limpiar error de validación cuando el usuario empiece a escribir
     if (erroresValidacion[field]) {
       setErroresValidacion((prev) => ({ ...prev, [field]: undefined }))
     }
@@ -308,7 +287,6 @@ export default function CrearUsuariosAdmin() {
           />
 
           <div className="lg:col-span-2 space-y-8">
-
             {/* Lista de usuarios Admin*/}
             <UserListCard
               titulo="Usuarios Administradores"
@@ -329,7 +307,6 @@ export default function CrearUsuariosAdmin() {
               rol="Desarrollador"
               onDelete={(usuario) => setModalEliminar({ visible: true, usuario })}
             />
-
           </div>
         </div>
 

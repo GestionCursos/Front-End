@@ -143,7 +143,7 @@ export default function DetalleEventoPage() {
     }
 
     // Verificar si es administrador
-    if (usuario.rol === "admin") {
+    if (["admin", "admin2", "desarrollador"].includes((usuario.rol || "").trim())) {
       setShowAdminModal(true);
       return;
     }

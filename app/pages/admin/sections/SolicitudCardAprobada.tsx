@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import StorageNavegador from "@/app/Services/StorageNavegador";
 
 interface Props {
   solicitud: any;
@@ -31,16 +30,14 @@ export default function SolicitudCardAprobada({ solicitud, onChange, onSuccess }
   const confirmarAsignaciones = async () => {
     setLoading(true);
     setModalMsg('');
-    const idTokenString = StorageNavegador.getItemWithExpiry("user");
-    const token = (idTokenString && typeof idTokenString === 'object' && 'token' in idTokenString) ? idTokenString.token : undefined;
     try {
       if (implementaBackend && colaboradorBackend) {
         const resBackend = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/solicitud/asignar-colaborador/${solicitud.idSolicitud}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
           },
+          credentials: 'include',
           body: JSON.stringify({ colaboradorGithub: colaboradorBackend, repo: 'backend' }),
         });
         if (!resBackend.ok) throw new Error('Error al asignar colaborador backend');
@@ -50,8 +47,8 @@ export default function SolicitudCardAprobada({ solicitud, onChange, onSuccess }
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
           },
+          credentials: 'include',
           body: JSON.stringify({ colaboradorGithub: colaboradorFrontend, repo: 'frontend' }),
         });
         if (!resFrontend.ok) throw new Error('Error al asignar colaborador frontend');
@@ -60,8 +57,8 @@ export default function SolicitudCardAprobada({ solicitud, onChange, onSuccess }
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
+        credentials: 'include',
       });
       if (res.ok) {
         onSuccess && onSuccess('Implementación iniciada y ramas creadas correctamente.');
