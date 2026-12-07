@@ -7,8 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "../ui/badge"
 import User from "../../app/models/User"
 import { User as UserIcon, Mail, Phone, MapPin, Edit, Save, X, Camera, Shield } from "lucide-react"
-import { updateUsuario, getUsuarioByFirebaseUid, getDashboardDataUsuario, updateUsuarioPassword } from "../../app/Services/usuarioService"
+import { updateUsuario, getUsuarioByAuthId, getDashboardDataUsuario, updateUsuarioPassword } from "../../app/Services/usuarioService"
 import { getCarreras } from "../../app/Services/sectionsService"
+import StorageService from "@/app/Services/storageService"
 import { useRouter } from "next/navigation"
 import StorageNavegador from "@/app/Services/StorageNavegador"
 
@@ -59,7 +60,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
       placeholder: "Ingresa tus nombres"
     },
     {
-      key: "apellidos", 
+      key: "apellidos",
       label: "Apellidos",
       type: "text",
       icon: UserIcon,
@@ -114,7 +115,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
         const carreraEncontrada = carreras.find(c => c.nombre === user.carrera);
         carreraId = carreraEncontrada ? carreraEncontrada.id.toString() : "";
       }
-      
+
       setFormData({
         nombres: user.nombres || "",
         apellidos: user.apellidos || "",
@@ -145,6 +146,8 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
   })
   const [showPasswordFields, setShowPasswordFields] = useState(false)
   const [isPhotoEditing, setIsPhotoEditing] = useState(false)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
 
   const [isDataLoaded, setIsDataLoaded] = useState(false)
 
@@ -164,26 +167,26 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
   useEffect(() => {
     async function fetchStats() {
       if (!user || isDataLoaded) return;
-      
+
       setLoading(true)
       setError(null)
       try {
-        const uid = user.uid_firebase || user.uid || ""
+        const uid = user.authUserId || user.uid || ""
         if (!uid) {
           setLoading(false)
           return
         }
-        
+
         // Usar el endpoint avanzado para obtener todo
         const dashboardData = await getDashboardDataUsuario(uid)
         console.log("Datos del dashboard desde backend:", dashboardData);
-        
+
         // Actualizar datos de perfil y estadísticas
         if (dashboardData && dashboardData.user) {
           // Actualizar el estado del usuario con los datos del backend
           const updatedUser = { ...user, ...dashboardData.user };
           setUser(updatedUser);
-          
+
           // Obtener el ID de carrera si existe una relación y hay carreras cargadas
           let carreraId = "";
           if (dashboardData.user.carrera && carreras.length > 0) {
@@ -193,7 +196,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
             // Si no hay carreras cargadas aún, usar directamente el nombre
             carreraId = dashboardData.user.carrera;
           }
-          
+
           setFormData({
             nombres: dashboardData.user.nombres || "",
             apellidos: dashboardData.user.apellidos || "",
@@ -204,7 +207,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
             idCarrera: carreraId
           })
         }
-        
+
         // Estadísticas
         const eventos = dashboardData.eventosInscritos || []
         setAccountInfo({
@@ -215,7 +218,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
           certificates: eventos.filter((i: any) => i.estado_inscripcion === 'completado' && i.nota >= 70).length,
           attendances: eventos.reduce((sum: any, i: any) => sum + (i.porcentaje_asistencia || 0), 0)
         })
-        
+
         setIsDataLoaded(true)
       } catch (e: any) {
         setError(e.message || "Error cargando estadísticas")
@@ -223,7 +226,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
       setLoading(false)
     }
     fetchStats()
-  }, [user?.uid_firebase, user?.uid]) // Solo depender del UID, no del objeto user completo
+  }, [user?.authUserId, user?.uid]) // Solo depender del UID, no del objeto user completo
 
   const reloadUserData = async () => {
     if (!user) return;
@@ -231,18 +234,18 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
     setLoading(true)
     setError(null)
     try {
-      const uid = user.uid_firebase || user.uid || ""
+      const uid = user.authUserId || user.uid || ""
       if (!uid) return
-      
-      const backendUser = await getUsuarioByFirebaseUid(uid)
-      
+
+      const backendUser = await getUsuarioByAuthId(uid)
+
       // Obtener el ID de carrera si existe una relación
       let carreraId = "";
       if (backendUser.idCarrera?.nombre && carreras.length > 0) {
         const carreraEncontrada = carreras.find(c => c.nombre === backendUser.idCarrera.nombre);
         carreraId = carreraEncontrada ? carreraEncontrada.id.toString() : "";
       }
-      
+
       setFormData({
         nombres: backendUser.nombres || "",
         apellidos: backendUser.apellidos || "",
@@ -270,7 +273,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
     setSaving(true)
     setError(null)
     setSuccess(null)
-    
+
     try {
       if (!user) {
         throw new Error("No se encontró el usuario")
@@ -285,21 +288,29 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
           }
         }
       }
-      
+
       // Validar formato de correo
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       if (!emailRegex.test(formData.correo)) {
         throw new Error("El formato del correo no es válido")
       }
 
-      const uid = user.uid_firebase || user.uid || "";
+      const uid = user.authUserId || user.uid || "";
       if (!uid) {
         throw new Error("No se encontró el UID del usuario")
       }
 
       // Preparar datos para enviar al backend
       const dataToSend: any = { ...formData };
-      
+
+      if (photoFile) {
+        const uploadedPhotoUrl = await StorageService.uploadFile(photoFile, "usuarios");
+        if (!uploadedPhotoUrl) {
+          throw new Error("No se pudo subir la nueva foto de perfil");
+        }
+        dataToSend.url_foto = uploadedPhotoUrl;
+      }
+
       // Si hay una carrera seleccionada, convertir el ID a nombre
       if (formData.idCarrera && carreras.length > 0) {
         const carreraSeleccionada = carreras.find(c => c.id.toString() === formData.idCarrera);
@@ -307,37 +318,50 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
           dataToSend.carrera = carreraSeleccionada.nombre;
         }
       }
-      
+
       // Remover idCarrera ya que el backend espera 'carrera'
       delete dataToSend.idCarrera;
 
       // Actualizar datos del usuario
       await updateUsuario(uid, dataToSend);
-      
+
       // If password fields are shown and filled, validate and update password
       if (showPasswordFields && (passwordFields.currentPassword || passwordFields.newPassword || passwordFields.confirmPassword)) {
         if (!passwordFields.currentPassword || !passwordFields.newPassword || !passwordFields.confirmPassword) {
           throw new Error("Completa todos los campos de contraseña")
         }
-        if (passwordFields.newPassword.length < 6) {
-          throw new Error("La nueva contraseña debe tener al menos 6 caracteres")
+        if (passwordFields.newPassword.length < 8) {
+          throw new Error("La nueva contraseña debe tener al menos 8 caracteres")
         }
         if (passwordFields.newPassword !== passwordFields.confirmPassword) {
           throw new Error("Las contraseñas nuevas no coinciden")
         }
         // Call password update service
-        await updateUsuarioPassword(uid, passwordFields.currentPassword, passwordFields.newPassword)
+        const passwordResult = await updateUsuarioPassword(uid, passwordFields.currentPassword, passwordFields.newPassword)
+        if (passwordResult && typeof passwordResult === "object" && "error" in passwordResult) {
+          throw new Error(passwordResult.error)
+        }
         setSuccess("Perfil y contraseña actualizados correctamente.")
       } else {
         setSuccess("Perfil actualizado correctamente.")
       }
 
       // Update local storage with new data
-      const updatedUser = { ...user, ...formData };
+      const updatedUser = {
+        ...user,
+        ...formData,
+        ...(dataToSend.url_foto ? { url_foto: dataToSend.url_foto, urlUserImg: dataToSend.url_foto } : {}),
+        ...(dataToSend.carrera ? { carrera: dataToSend.carrera } : {}),
+        username: `${formData.nombres} ${formData.apellidos}`.trim() || user.username,
+      };
       StorageNavegador.saveToLocalStorageWithExpiry("user", updatedUser, 24 * 60 * 60 * 1000); // 24 horas
+      setUser(updatedUser)
+      setPhotoFile(null)
+      setPhotoPreview(null)
 
       setIsEditing(false)
       setShowPasswordFields(false)
+      setIsPhotoEditing(false)
       setPasswordFields({ currentPassword: "", newPassword: "", confirmPassword: "" })
       await reloadUserData()
     } catch (e: any) {
@@ -368,6 +392,8 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
     setIsEditing(false)
     setShowPasswordFields(false)
     setIsPhotoEditing(false)
+    setPhotoFile(null)
+    setPhotoPreview(null)
     setPasswordFields({ currentPassword: "", newPassword: "", confirmPassword: "" })
   }
 
@@ -379,7 +405,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
           <p>Cargando información...</p>
         </div>
       )}
-      
+
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
           <div className="flex">
@@ -395,7 +421,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
           </div>
         </div>
       )}
-      
+
       {success && (
         <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
           <div className="flex">
@@ -450,9 +476,9 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
             <CardContent className="text-center space-y-4">
               <div className="relative inline-block">
                 <div className="w-32 h-32 bg-gradient-to-br from-primary/20 to-primary/10 rounded-full flex items-center justify-center mx-auto overflow-hidden">
-                  {formData.url_foto ? (
+                  {(photoPreview || formData.url_foto) ? (
                     <img
-                      src={formData.url_foto}
+                      src={photoPreview || formData.url_foto}
                       alt="Foto de perfil"
                       className="w-full h-full object-cover"
                       onError={(e) => {
@@ -465,13 +491,14 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
                   ) : (
                     <UserIcon className="h-16 w-16 text-primary" />
                   )}
-                  {formData.url_foto && (
+                  {(photoPreview || formData.url_foto) && (
                     <UserIcon className="h-16 w-16 text-primary hidden" />
                   )}
                 </div>
                 {isEditing && (
                   <div className="absolute bottom-0 right-0">
                     <Button
+                      type="button"
                       size="sm"
                       className="rounded-full w-8 h-8 p-0"
                       variant="default"
@@ -483,28 +510,49 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
                   </div>
                 )}
               </div>
-              
-              {/* Editor de URL de foto */}
+
+              {/* Selector de archivo o URL de foto */}
               {isEditing && isPhotoEditing && (
-                <div className="space-y-2">
-                  <Label htmlFor="photo-url">URL de la foto de perfil</Label>
-                  <Input
-                    id="photo-url"
-                    type="url"
-                    value={formData.url_foto}
-                    onChange={(e) => handleInputChange("url_foto", e.target.value)}
-                    placeholder="https://ejemplo.com/tu-foto.jpg"
-                    className="auth-input"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Ingresa la URL de tu foto de perfil
-                  </p>
+                <div className="space-y-3 text-left">
+                  <div className="space-y-1">
+                    <Label htmlFor="photo-file">Subir nueva foto</Label>
+                    <Input
+                      id="photo-file"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        const selected = e.target.files?.[0] || null;
+                        setPhotoFile(selected);
+                        if (selected) {
+                          setPhotoPreview(URL.createObjectURL(selected));
+                        } else {
+                          setPhotoPreview(null);
+                        }
+                      }}
+                      className="auth-input cursor-pointer"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="photo-url">O URL de la foto de perfil</Label>
+                    <Input
+                      id="photo-url"
+                      type="url"
+                      value={formData.url_foto}
+                      onChange={(e) => {
+                        setPhotoFile(null);
+                        setPhotoPreview(null);
+                        handleInputChange("url_foto", e.target.value);
+                      }}
+                      placeholder="https://ejemplo.com/tu-foto.jpg"
+                      className="auth-input"
+                    />
+                  </div>
                 </div>
               )}
               <div>
                 <h3 className="font-semibold text-lg text-foreground">
-                  {(formData.nombres && formData.apellidos) ? 
-                    `${formData.nombres} ${formData.apellidos}` : 
+                  {(formData.nombres && formData.apellidos) ?
+                    `${formData.nombres} ${formData.apellidos}` :
                     (user?.username || "Usuario")
                   }
                 </h3>
@@ -545,8 +593,8 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">% Asistencia promedio</span>
                 <span className="font-semibold">
-                  {accountInfo.totalEvents > 0 ? 
-                    Math.round(accountInfo.attendances / accountInfo.totalEvents) + '%' : 
+                  {accountInfo.totalEvents > 0 ?
+                    Math.round(accountInfo.attendances / accountInfo.totalEvents) + '%' :
                     '0%'
                   }
                 </span>
@@ -662,6 +710,19 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
                 </div>
               </div>
 
+              {isEditing && (
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowPasswordFields((prev) => !prev)}
+                  >
+                    {showPasswordFields ? "Ocultar cambio de contraseña" : "Cambiar contraseña"}
+                  </Button>
+                </div>
+              )}
+
               {/* Campos de contraseña condicionales */}
               {isEditing && showPasswordFields && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -702,7 +763,7 @@ export function PersonalInfo({ user: propUser }: { user?: User }) {
               )}
             </CardContent>
           </Card>
-          
+
         </div>
       </div>
     </div>

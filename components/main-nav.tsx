@@ -14,9 +14,21 @@ const navItems = [
   { name: "Notificar", href: "/pages/solicitud-user" },
 ]
 
-export function MainNav() {
+interface MainNavProps {
+  isLoggedIn?: boolean
+  userType?: string | null
+}
+
+export function MainNav({ isLoggedIn = false, userType = null }: MainNavProps) {
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const panelHref =
+    userType === "estudiante"
+      ? "/pages/client/dashboard"
+      : userType === "admin" || userType === "admin2" || userType === "desarrollador"
+        ? "/pages/admin/dashboard"
+        : null
 
   return (
     <>
@@ -68,14 +80,22 @@ export function MainNav() {
               </Link>
             ))}
             <div className="pt-2 pb-1 border-t border-gray-200 mt-2">
-              <div className="flex space-x-2 pt-2">
-                <Button asChild size="sm" className="w-full auth-button">
-                  <Link href="/pages/login">Iniciar Sesion</Link>
+              {isLoggedIn && panelHref ? (
+                <Button asChild size="sm" className="w-full auth-button" onClick={() => setMobileMenuOpen(false)}>
+                  <Link href={panelHref}>
+                    {userType === "estudiante" ? "Panel Cliente" : "Panel Admin"}
+                  </Link>
                 </Button>
-                <Button asChild variant="outline" size="sm" className="w-full border-primary/30 text-primary">
-                  <Link href="/pages/register">Registrarse</Link>
-                </Button>
-              </div>
+              ) : (
+                <div className="flex space-x-2 pt-2">
+                  <Button asChild size="sm" className="w-full auth-button">
+                    <Link href="/pages/login">Iniciar Sesion</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="w-full border-primary/30 text-primary">
+                    <Link href="/pages/register">Registrarse</Link>
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>

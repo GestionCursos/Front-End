@@ -42,7 +42,7 @@ export function EnrolledEvents({ user }: EnrolledEventsProps) {
   useEffect(() => {
     async function fetchData() {
       setLoading(true)
-      const uid = user.uid_firebase || user.uid
+      const uid = user.authUserId || user.uid
       if (!uid) {
         setLoading(false)
         return

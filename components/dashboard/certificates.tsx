@@ -23,7 +23,6 @@ import {
   Star,
   Clock,
 } from "lucide-react"
-import StorageNavegador from "@/app/Services/StorageNavegador"
 import { ShareSuccessModal } from "../ShareSuccessModal"
 import { PdfModal } from "../PdfModal"
 
@@ -62,19 +61,21 @@ export function Certificates({ user }: CertificatesProps) {
       setLoading(true)
       setError(null)
       try {
-        const uid = user.uid_firebase || user.uid
+        const uid = user.authUserId || user.uid
         if (!uid) {
           setCertificates([])
           setLoading(false)
           return
         }
-        const idTokenString = StorageNavegador.getItemWithExpiry("user") as User
         const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/certificado`, {
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${idTokenString?.token}`
-          }
+          },
+          credentials: 'include',
         })
+        if (!res.ok) {
+          throw new Error("Error al cargar certificados")
+        }
         const data: SimpleCertificate[] = await res.json()
         setCertificates(data)
       } catch (e) {

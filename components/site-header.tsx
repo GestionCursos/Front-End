@@ -1,8 +1,11 @@
+"use client"
+
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { MainNav } from "@/components/main-nav"
 import { useEffect, useState } from "react"
 import StorageNavegador from "@/app/Services/StorageNavegador"
+import AuthService from "@/app/Services/authService"
 
 export function SiteHeader() {
   const [isLoggedIn, setIsLoggedIn] = useState(false)
@@ -10,21 +13,57 @@ export function SiteHeader() {
   const [userName, setUserName] = useState<string | null>(null)
 
   useEffect(() => {
-    // Verifica si hay usuario en localStorage
-    const user = StorageNavegador.getItemWithExpiry("user")
-    setIsLoggedIn(!!user)
-    let parsed = null;
-    if (user && typeof user === 'string') {
-      try {
-        parsed = JSON.parse(user)
-      } catch {
-        parsed = null
+    let active = true
+
+    async function loadHeaderUser() {
+      const user = StorageNavegador.getItemWithExpiry<any>("user")
+      if (!user) {
+        setIsLoggedIn(false)
+        setUserType(null)
+        setUserName(null)
+        return
       }
-    } else if (user && typeof user === 'object') {
-      parsed = user
+
+      const session = await AuthService.getSession()
+      if (!active) return
+      if (!session?.user) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("user")
+        }
+        setIsLoggedIn(false)
+        setUserType(null)
+        setUserName(null)
+        return
+      }
+
+      let role = user.rol ? String(user.rol).trim() : null
+      let name = user.nombres || user.username || null
+
+      if (!role || !name) {
+        try {
+          const roleData = await AuthService.fetchUserRole()
+          if (!active) return
+          role = roleData.rol || role
+          name = roleData.username || name
+          StorageNavegador.saveToLocalStorageWithExpiry(
+            "user",
+            { ...user, rol: role, username: roleData.username || user.username },
+            24 * 60 * 60 * 1000
+          )
+        } catch {
+          // Usar valores almacenados si falla
+        }
+      }
+
+      setIsLoggedIn(true)
+      setUserType(role)
+      setUserName(name)
     }
-    setUserType(parsed && parsed.rol ? parsed.rol : null)
-    setUserName(parsed && parsed.nombre ? parsed.nombre : null)
+
+    loadHeaderUser()
+    return () => {
+      active = false
+    }
   }, [])
 
   return (
@@ -40,7 +79,7 @@ export function SiteHeader() {
             </div>
           </Link>
         </div>
-        <MainNav />
+        <MainNav isLoggedIn={isLoggedIn} userType={userType} />
         {!isLoggedIn && (
           <div className="hidden md:flex items-center space-x-4">
             <Button asChild variant="ghost" className="text-muted-foreground hover:text-primary">
@@ -60,7 +99,7 @@ export function SiteHeader() {
               <Button asChild className="auth-button">
                 <Link href="/pages/client/dashboard">Panel Cliente</Link>
               </Button>
-            ) : userType === 'admin' ? (
+            ) : userType === 'admin' || userType === 'admin2' || userType === 'desarrollador' ? (
               <Button asChild className="auth-button">
                 <Link href="/pages/admin/dashboard">Panel Admin</Link>
               </Button>

@@ -34,7 +34,7 @@ export function DashboardMain({ user }: DashboardMainProps) {
     let isMounted = true;
     async function fetchData() {
       setLoading(true)
-      const uid = user.uid_firebase || user.uid
+      const uid = user.authUserId || user.uid
       if (!uid) {
         if (isMounted) setLoading(false)
         return

@@ -10,6 +10,8 @@ import { PersonalInfo } from "../../../../components/dashboard/personal-info"
 import { Certificates } from "../../../../components/dashboard/certificates"
 import { Menu, X } from "lucide-react" // iconos
 import User from "../../../models/User"
+import StorageNavegador from "@/app/Services/StorageNavegador"
+import AuthService from "@/app/Services/authService"
 import '../../../globals.css'
 
 export default function DashboardPage() {
@@ -22,24 +24,13 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setMounted(true)
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("user")
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored)
-          const userData = parsed.data ? parsed.data : parsed
-          console.log("Dashboard - Usuario desde localStorage:", userData);
-          setUser(userData)
-        } catch {
-          setUser(null)
-        }
-      }
-    }
+    const userData = StorageNavegador.getItemWithExpiry<User>("user")
+    setUser(userData)
     setLoading(false)
   }, [router])
 
-  const handleLogout = () => {
-    localStorage.removeItem("user")
+  const handleLogout = async () => {
+    await AuthService.logout()
     router.push("/pages/login")
   }
 

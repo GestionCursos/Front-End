@@ -1,5 +1,7 @@
+"use client";
 import User from "@/app/models/User";
 import StorageNavegador from "@/app/Services/StorageNavegador";
+import AuthService from "@/app/Services/authService";
 import {
   LayoutDashboard,
   UserPlus,
@@ -9,11 +11,9 @@ import {
   Settings,
   AlertCircleIcon,
   LogOut,
-
   TextSelectIcon,
   Edit,
   ClipboardList,
-
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
@@ -41,25 +41,24 @@ const navItems = [
   { id: "auditoria", label: "Auditoria", icon: AlertCircleIcon, rolesPermitidos: ["admin", "admin2", "desarrollador"] },
 ];
 
-export default function Sidebar({ active, onSelect }: SidebarProps) {
-
-
-
-
+export function Sidebar({ active, onSelect }: SidebarProps) {
   const [menuVisible, setMenuVisible] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
-  const [user, setUser] = useState<User | null>(null); // estado inicial
+  const [user, setUser] = useState<User | null>(null);
+
   useEffect(() => {
     const userFromStorage = StorageNavegador.getItemWithExpiry("user") as User | null;
     setUser(userFromStorage);
+    setImgError(false);
   }, []);
-  const handleLogout = () => {
-    localStorage.removeItem("user");
+
+  const handleLogout = async () => {
+    await AuthService.logout();
     router.push("/");
   };
 
-  // Cierra el menú si se hace clic fuera
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -70,17 +69,20 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const avatarSrc = !imgError ? (user?.urlUserImg || user?.url_foto) : null;
+
   return (
     <aside className="w-64 h-screen flex flex-col justify-between bg-white border-r px-4 py-6">
       {/* Navegación */}
-      <div>
+      <div className="overflow-y-auto">
         <h2 className="text-lg font-bold text-red-700 mb-6 px-2">Panel</h2>
         <nav className="space-y-1">
           {navItems
-            .filter(item => user && item.rolesPermitidos.includes(user.rol))
+            .filter(item => user && item.rolesPermitidos.includes((user.rol || "").trim()))
             .map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
+                type="button"
                 onClick={() => {
                   if (id === 'pagina_principal') {
                     router.push('/')
@@ -96,8 +98,8 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
                       : 'text-gray-700 hover:bg-gray-100'}
               `}
               >
-                <Icon size={18} />
-                {label}
+                <Icon size={18} className="shrink-0" />
+                <span className="truncate">{label}</span>
               </button>
             ))}
         </nav>
@@ -106,20 +108,32 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
       {/* Usuario administrador con menú */}
       <div className="relative border-t pt-4 px-2" ref={menuRef}>
         <button
+          type="button"
           onClick={() => setMenuVisible(!menuVisible)}
-          className="w-full flex items-center gap-3 text-sm text-gray-800 hover:bg-gray-100 rounded-md px-2 py-2"
+          className="w-full flex items-center gap-3 text-sm text-gray-800 hover:bg-gray-100 rounded-md px-2 py-2 transition-colors"
         >
-          <UserIcon size={18} className="text-red-500" />
-          <img src={user?.urlUserImg || "/placeholder-user.jpg"} alt="perfil" className="w-8 h-8 rounded-full" />
-          <div className="text-left">
-            <p className="font-semibold">{user?.username || "Usuario"}</p>
-            <p className="text-xs text-gray-500">{user?.email || ''}</p>
+          <div className="w-9 h-9 rounded-full shrink-0 overflow-hidden bg-red-50 flex items-center justify-center border border-red-100">
+            {avatarSrc ? (
+              <img
+                src={avatarSrc}
+                alt="perfil"
+                className="w-full h-full object-cover"
+                onError={() => setImgError(true)}
+              />
+            ) : (
+              <UserIcon size={18} className="text-red-500" />
+            )}
+          </div>
+          <div className="text-left flex-1 min-w-0">
+            <p className="font-semibold truncate">{user?.username || "Usuario"}</p>
+            <p className="text-xs text-gray-500 truncate">{user?.email || user?.correo || ''}</p>
           </div>
         </button>
 
         {menuVisible && (
-          <div className="absolute bottom-16 left-2 bg-white border rounded-md shadow-md w-48 z-50">
+          <div className="absolute bottom-full mb-2 left-2 right-2 bg-white border rounded-md shadow-md z-50 overflow-hidden">
             <button
+              type="button"
               onClick={handleLogout}
               className="flex items-center gap-2 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
             >
@@ -133,3 +147,4 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
   );
 }
 
+export default Sidebar;
