@@ -27,11 +27,11 @@ export default function Home() {
         setContenido(data)
         const eventosDestacadis = await obtenerEventosPopulares();
         setEventosDestacados(eventosDestacadis);
-        
+
         // Cargar todos los eventos para "Próximos eventos"
         const todosEventos = await obtenerEventosPopulares(); // O usar otro servicio para obtener todos los eventos
         setProximosEventos(todosEventos.slice(0, 3)); // Mostrar solo los primeros 3
-        
+
         console.log(eventosDestacadis)
       } catch (error) {
         setContenido([])
@@ -140,7 +140,7 @@ export default function Home() {
               <div className="relative rounded-lg overflow-hidden shadow-2xl border border-primary/10">
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-primary/10 "></div>
                 <Image
-                  src="https://csei.uta.edu.ec/csei2021/images/galeria-uta/facultad1.jpg"
+                  src="https://documentos.uta.edu.ec/img/portada/portada2.jpeg"
                   alt="Evento de EduEvents"
                   width={800}
                   height={600}
@@ -229,7 +229,7 @@ export default function Home() {
                     <h4 className="font-bold text-2xl text-primary mb-3 text-center uppercase tracking-wide">{modalAutoridad.nombre}</h4>
                     <p className="text-lg text-primary/80 mb-4 text-center font-semibold uppercase tracking-wider">{modalAutoridad.cargo}</p>
                   </div>
-                  
+
                   {/* Columna derecha - Descripción */}
                   <div className="flex-1 lg:w-2/3">
                     <div className="text-base text-muted-foreground text-justify space-y-4" style={{ lineHeight: '1.7' }}>
