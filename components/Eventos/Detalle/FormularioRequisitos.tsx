@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import User from "@/app/models/User";
-import FirebaseService from "@/app/Services/firebase/FirebaseService";
+import StorageService from "@/app/Services/storageService";
 import StorageNavegador from "@/app/Services/StorageNavegador";
 
 interface Requisito {
@@ -23,6 +24,9 @@ export function FormularioRequisitos({
     onEnviar,
     onCancelar,
 }: FormularioRequisitosProps) {
+    const [subiendo, setSubiendo] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-6 w-full max-w-lg shadow-lg space-y-4">
@@ -32,6 +36,7 @@ export function FormularioRequisitos({
                         <label className="block text-sm font-medium text-gray-700">{req.nombre}</label>
                         <input
                             type="file"
+                            disabled={subiendo}
                             onChange={(e) =>
                                 setArchivosRequisitos((prev) => ({
                                     ...prev,
@@ -41,32 +46,41 @@ export function FormularioRequisitos({
                         />
                     </div>
                 ))}
+                {error && <p className="text-sm text-red-600">{error}</p>}
                 <div className="flex justify-end gap-2 mt-4">
-                    <Button variant="ghost" onClick={onCancelar}>
+                    <Button variant="ghost" onClick={onCancelar} disabled={subiendo}>
                         Cancelar
                     </Button>
                     <Button
+                        disabled={subiendo}
                         onClick={async () => {
-                            const user = StorageNavegador.getItemWithExpiry("user") as User;
-                            if (user) {
+                            const user = StorageNavegador.getItemWithExpiry("user") as User | null;
+                            if (!user) {
+                                setError("Debes iniciar sesión para subir los documentos.");
+                                return;
+                            }
+                            setSubiendo(true);
+                            setError(null);
+                            try {
                                 const uploadedUrls: { [key: number]: string | null } = {};
                                 for (const [idRequisito, file] of Object.entries(archivosRequisitos)) {
                                     if (file) {
-                                        const url = await FirebaseService.uploadFile(
-                                            file,
-                                            user.username ? user.username : "",
-                                            file.name
-                                        );
+                                        const url = await StorageService.uploadFile(file, "requisitos");
+                                        if (!url) {
+                                            throw new Error(`No se pudo subir el archivo ${file.name}`);
+                                        }
                                         uploadedUrls[Number(idRequisito)] = url;
                                     }
                                 }
                                 onEnviar(uploadedUrls);
-                            } else {
-                                // Aquí deberías manejar que el usuario no está logueado si es necesario
+                            } catch (err: any) {
+                                setError(err?.message || "Error al subir los documentos requeridos.");
+                            } finally {
+                                setSubiendo(false);
                             }
                         }}
                     >
-                        Enviar y confirmar inscripción
+                        {subiendo ? "Subiendo documentos..." : "Enviar y confirmar inscripción"}
                     </Button>
                 </div>
             </div>

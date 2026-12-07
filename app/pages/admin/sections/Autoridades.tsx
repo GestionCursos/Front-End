@@ -2,7 +2,7 @@
 import '@/app/globals.css';
 import { Autoridad } from '@/app/models/Autoridad';
 import { createAutoridades, deleteAutoridades, getAutoridades, updateAutoridades } from '@/app/Services/autoridadesService';
-import FirebaseService from '@/app/Services/firebase/FirebaseService';
+import StorageService from '@/app/Services/storageService';
 import { FormularioEdicion } from '@/components/admin/formulario-edicion';
 import React, { useEffect, useState } from "react";
 
@@ -46,8 +46,12 @@ export default function Autoridade() {
 
     const handleGuardar = async () => {
         let foto_url: string | null = null;
-        if (fotoFile && editando?.cargo) {
-            foto_url = await FirebaseService.uploadFile(fotoFile, 'autoridades', editando.cargo);
+        if (fotoFile) {
+            foto_url = await StorageService.uploadFile(fotoFile, 'autoridades');
+            if (!foto_url) {
+                alert("No se pudo subir la imagen de la autoridad");
+                return;
+            }
         }
         if (!editando) return;
         try {
@@ -92,8 +96,12 @@ export default function Autoridade() {
             return Math.max(...data.map(a => a.orden ?? 0));
         };
         let foto_url: string | null = null;
-        if (fotoFile && formData.cargo) {
-            foto_url = await FirebaseService.uploadFile(fotoFile, 'autoridades', formData.cargo as string);
+        if (fotoFile) {
+            foto_url = await StorageService.uploadFile(fotoFile, 'autoridades');
+            if (!foto_url) {
+                alert("No se pudo subir la imagen de la autoridad");
+                return;
+            }
         }
         try {
             const nueva = await createAutoridades({

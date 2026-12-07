@@ -1,7 +1,7 @@
 import React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import FirebaseService from "@/app/Services/firebase/FirebaseService";
+import StorageService from "@/app/Services/storageService";
 import { crearEvento } from "@/app/Services/eventoService";
 import { FechaInicio } from "../FechaInicio";
 import { FechaFin } from "../FechaFin";
@@ -75,7 +75,7 @@ export function EventoForm(a: EventoFormProps) {
         try {
             if (a.imagen) {
                 a.setSubiendo(true);
-                const url = await FirebaseService.uploadFile(a.imagen, "eventos", a.imagen.name);
+                const url = await StorageService.uploadFile(a.imagen, "eventos");
                 if (!url) throw new Error("No se pudo subir la imagen");
                 await crearEvento({ ...a.formData, urlFoto: url });
                 alert("Evento creado con éxito");

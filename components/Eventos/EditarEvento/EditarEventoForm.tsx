@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import FirebaseService from "@/app/Services/firebase/FirebaseService";
+import StorageService from "@/app/Services/storageService";
 import { actualizarEvento, getEventoPorId } from "@/app/Services/eventoService";
 import { FechaInicio } from "../../FechaInicio";
 import { FechaFin } from "../../FechaFin";
@@ -207,7 +207,7 @@ export function EditarEventoForm({ eventoId, onClose, onSuccess }: EditarEventoF
 
             // Si se seleccionó una nueva imagen, subirla
             if (imagen) {
-                const nuevaUrl = await FirebaseService.uploadFile(imagen, "eventos", imagen.name);
+                const nuevaUrl = await StorageService.uploadFile(imagen, "eventos");
                 if (!nuevaUrl) throw new Error("No se pudo subir la imagen");
                 urlFoto = nuevaUrl;
             }

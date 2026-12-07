@@ -5,7 +5,7 @@ import { SiteLayout } from '@/components/site-layout';
 import CreateSolicitude from '@/app/models/Solicitud';
 import Solicitud from '@/app/Services/solicitudService';
 import CreateDetalleError from '@/app/models/DetalleError';
-import FirebaseService from '@/app/Services/firebase/FirebaseService';
+import StorageService from '@/app/Services/storageService';
 import StorageNavegador from '@/app/Services/StorageNavegador';
 import User from '@/app/models/User';
 import DatosSolicitante from '@/components/FormularioSolicitud/DatosSolicitante';
@@ -16,7 +16,6 @@ import DetalleError from '@/components/FormularioSolicitud/DetalleError';
 export default function SolicitudCambioForm() {
   // Permitir usuario nulo
   const user = StorageNavegador.getItemWithExpiry("user") as User | null;
-  const token = user?.token;
 
   const [archivoFile, setArchivoFile] = useState<File | null>(null);
   const handleArchivoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -28,7 +27,7 @@ export default function SolicitudCambioForm() {
 
 
   const [solicitudData, setSolicitudData] = useState<CreateSolicitude>({
-    idUser: user?.uid || '', // Si no está logueado, dejar vacío o manejar en backend
+    idUser: user?.authUserId || user?.uid || '', // Si no está logueado, dejar vacío o manejar en backend
     apartado: '',
     tipoCambio: '',
     otroTipo: '',
@@ -91,14 +90,17 @@ export default function SolicitudCambioForm() {
     e.preventDefault();
 
     try {
-      let urlArchivo;
+      let urlArchivo: string | null = null;
       if (archivoFile) {
-        urlArchivo = await FirebaseService.uploadFile(archivoFile, "alexander", archivoFile.name);
+        urlArchivo = await StorageService.uploadFile(archivoFile, "solicitudes");
+        if (!urlArchivo) {
+          throw new Error("No se pudo subir el archivo adjunto");
+        }
       }
-      // Asegurarse de que idUser sea el UID string
+      // Asegurarse de que idUser sea el ID string
       const solicitudPayload = {
         ...solicitudData,
-        idUser: user?.uid_firebase || solicitudData.idUser || '',
+        idUser: user?.authUserId || user?.uid || solicitudData.idUser || '',
         archivo: urlArchivo ?? '',
         apartado: solicitudData.apartado || '',
         tipoCambio: solicitudData.tipoCambio || '',
@@ -110,9 +112,9 @@ export default function SolicitudCambioForm() {
       // Imprimir en consola el payload que se enviará
       console.log('Datos enviados al backend:', solicitudPayload);
       // Permitir solicitudes de usuarios no logueados (idUser puede ir vacío)
-      // Solo mostrar error si el usuario está logueado pero no tiene UID
+      // Solo mostrar error si el usuario está logueado pero no tiene ID
       if (user && !solicitudPayload.idUser) {
-        setModal({ open: true, type: 'error', message: 'Error: El usuario no tiene UID de Firebase. No se puede enviar la solicitud.' });
+        setModal({ open: true, type: 'error', message: 'Error: El usuario no tiene identificador de sesión. No se puede enviar la solicitud.' });
         return;
       }
       const solicitudCreada = await Solicitud.crearSolicitud(solicitudPayload);
