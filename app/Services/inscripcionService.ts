@@ -8,15 +8,12 @@ const API_URL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/inscripcion`;
 
 export async function getInscripciones() {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(API_URL, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -30,42 +27,14 @@ export async function getInscripciones() {
   }
 }
 
-/*export async function getInscripcionesByUsuario(uid_firebase: string) {
-  try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    const response = await fetch(`${API_URL}/usuario/${uid_firebase}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
-      },
-    });
-    if (response.status === 404) {
-      // Si no hay inscripciones, devuelve array vacío en vez de error
-      return [];
-    }
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Error obteniendo inscripciones del usuario');
-    }
-    return await response.json();
-  } catch (error) {
-    throw error;
-  }
-}*/
-
 export async function getInscripcionById(id: number) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -81,15 +50,12 @@ export async function getInscripcionById(id: number) {
 
 export async function createInscripcion(inscripcionData: CreateInscripcionDto) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
       body: JSON.stringify(inscripcionData),
     });
 
@@ -106,15 +72,12 @@ export async function createInscripcion(inscripcionData: CreateInscripcionDto) {
 
 export async function updateInscripcion(id: number, inscripcionData: Partial<Inscripcion>) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
       body: JSON.stringify(inscripcionData),
     });
 
@@ -131,15 +94,12 @@ export async function updateInscripcion(id: number, inscripcionData: Partial<Ins
 
 export async function deleteInscripcion(id: number) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -155,15 +115,12 @@ export async function deleteInscripcion(id: number) {
 
 export async function updateEstadoPago(id: number, estado_pago: string, comprobante_pago?: string) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}/pago`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
       body: JSON.stringify({ estado_pago, comprobante_pago }),
     });
 
@@ -179,30 +136,26 @@ export async function updateEstadoPago(id: number, estado_pago: string, comproba
 }
 
 export async function validarEstudianteInscrito(id_evento: number) {
-  const user = StorageNavegador.getItemWithExpiry("user") as Users;
+  const user = StorageNavegador.getItemWithExpiry("user") as Users | null;
   if (!user) {
-    // Si no hay usuario logueado, retorna true (puede ver el evento)
     return true;
   }
-  
+
   try {
-    const token = user.token;
     const response = await fetch(`${API_URL}/inscrito/${id_evento}`, {
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.message || 'Error de conexion');
     }
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Error en validarEstudianteInscrito:', error);
-    // En caso de error, permitir ver el evento
     return true;
   }
 }

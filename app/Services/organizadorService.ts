@@ -1,15 +1,11 @@
-import Users from "../models/User";
-import StorageNavegador from "./StorageNavegador";
-
 const API_URL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/organizador`;
 
 export async function getOrganizadores() {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
     const res = await fetch(`${API_URL}`, {
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${user.token}`,
         },
+        credentials: 'include',
     });
 
     if (!res.ok) throw new Error('Error al obtener organizadores');
@@ -17,14 +13,13 @@ export async function getOrganizadores() {
 }
 
 export async function crearOrganizador(organizador: any) {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
     const res = await fetch(`${API_URL}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${user.token}`,
         },
-        body: JSON.stringify(organizador)
+        credentials: 'include',
+        body: JSON.stringify(organizador),
     });
 
     if (!res.ok) throw new Error('Error al crear organizadores');

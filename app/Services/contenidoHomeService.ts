@@ -1,6 +1,3 @@
-import Users from "../models/User";
-import StorageNavegador from "./StorageNavegador";
-
 const API_URL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/contenido-home`;
 
 export async function getContenidoHome() {
@@ -10,16 +7,15 @@ export async function getContenidoHome() {
 }
 
 /**
- * metodo para actuializar mision y vision de la pagina
+ * metodo para actualizar mision y vision de la pagina
  */
-export async function updateContenidoHome(id:number,conponente:{titulo:string,descripcion:string}) {
-  const user = StorageNavegador.getItemWithExpiry("user") as Users;
+export async function updateContenidoHome(id: number, conponente: { titulo: string; descripcion: string }) {
   const res = await fetch(`${API_URL}/${id}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${user?.token}`,
     },
+    credentials: 'include',
     body: JSON.stringify(conponente),
   });
 

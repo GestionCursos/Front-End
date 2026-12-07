@@ -1,22 +1,17 @@
 // services/certificadoService.ts
 
 import Certificado from "../models/Certificado";
-import Users from "../models/User";
-import StorageNavegador from "./StorageNavegador";
 
 const API_URL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/certificado`;
 
 export async function getCertificados() {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(API_URL, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -30,17 +25,14 @@ export async function getCertificados() {
   }
 }
 
-export async function getCertificadosByUsuario(uid_firebase: string) {
+export async function getCertificadosByUsuario(authUserId: string) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
-    const response = await fetch(`${API_URL}/usuario/${uid_firebase}`, {
+    const response = await fetch(`${API_URL}/usuario/${authUserId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -56,15 +48,12 @@ export async function getCertificadosByUsuario(uid_firebase: string) {
 
 export async function getCertificadoById(id: number) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -80,15 +69,12 @@ export async function getCertificadoById(id: number) {
 
 export async function createCertificado(certificadoData: Partial<Certificado>) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
       body: JSON.stringify(certificadoData),
     });
 
@@ -105,15 +91,12 @@ export async function createCertificado(certificadoData: Partial<Certificado>) {
 
 export async function updateCertificado(id: number, certificadoData: Partial<Certificado>) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
       body: JSON.stringify(certificadoData),
     });
 
@@ -130,15 +113,12 @@ export async function updateCertificado(id: number, certificadoData: Partial<Cer
 
 export async function deleteCertificado(id: number) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        "Authorization": `Bearer ${token}`
       },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -174,14 +154,9 @@ export async function verifyCertificado(id: number) {
 
 export async function downloadCertificado(id: number) {
   try {
-    const user = StorageNavegador.getItemWithExpiry("user") as Users;
-    const token = user?.token;
-    
     const response = await fetch(`${API_URL}/${id}/download`, {
       method: 'GET',
-      headers: {
-        "Authorization": `Bearer ${token}`
-      },
+      credentials: 'include',
     });
 
     if (!response.ok) {
@@ -189,7 +164,6 @@ export async function downloadCertificado(id: number) {
       throw new Error(error.message || 'Error descargando certificado');
     }
 
-    // Return the blob for download
     return await response.blob();
   } catch (error) {
     throw error;

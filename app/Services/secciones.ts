@@ -1,6 +1,4 @@
 import { Seccion } from "../models/Sections";
-import User from "../models/User";
-import StorageNavegador from "./StorageNavegador";
 
 const baseUrl = `${process.env.NEXT_PUBLIC_BACKEND_URL}/secciones`;
 
@@ -13,20 +11,20 @@ export async function getSecciones(): Promise<Seccion[]> {
         descripcion: s.descripcion,
         icono_url: s.icono_url,
         orden: s.orden,
-        visible: true, // adaptar si tienes esta propiedad
+        visible: true,
     }));
 }
 
 export async function createSeccion(seccion: Omit<Seccion, "id">): Promise<Seccion> {
-    const user = StorageNavegador.getItemWithExpiry("user") as User;
     const res = await fetch(baseUrl, {
         method: "POST",
         headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${user?.token}`,
-    },
+            'Content-Type': 'application/json',
+        },
+        credentials: 'include',
         body: JSON.stringify(seccion),
     });
+    if (!res.ok) throw new Error('Error al crear sección');
     const s = await res.json();
     return {
         id_seccion: s.id_seccion,
@@ -34,34 +32,32 @@ export async function createSeccion(seccion: Omit<Seccion, "id">): Promise<Secci
         descripcion: s.descripcion,
         icono_url: s.icono_url,
         orden: s.orden,
-        eventos: s.eventos ?? [], // Ensure eventos is always present
+        eventos: s.eventos ?? [],
     };
 }
 
-export async function updateSeccion(id_seccion: number, data: Partial<Seccion>){
-    const user = StorageNavegador.getItemWithExpiry("user") as User;
-   const{id, ...rest}= data;
-    const res = await fetch(`${baseUrl}/${id}`, {
+export async function updateSeccion(id_seccion: number, data: Partial<Seccion>) {
+    const { id, ...rest } = data as any;
+    const targetId = id ?? id_seccion;
+    const res = await fetch(`${baseUrl}/${targetId}`, {
         method: "PATCH",
-       headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${user?.token}`,
-    },
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        credentials: 'include',
         body: JSON.stringify(rest),
     });
-    const s = await res.json();
-    
-    
+    if (!res.ok) throw new Error('Error al actualizar sección');
+    return res.json();
 }
 
 export async function deleteSeccion(id: number): Promise<void> {
-    const user = StorageNavegador.getItemWithExpiry("user") as User;
-    await fetch(`${baseUrl}/${id}`, {
+    const res = await fetch(`${baseUrl}/${id}`, {
         method: "DELETE",
         headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${user?.token}`,
-    },
+            'Content-Type': 'application/json',
+        },
+        credentials: 'include',
     });
-
+    if (!res.ok) throw new Error('Error al eliminar sección');
 }
