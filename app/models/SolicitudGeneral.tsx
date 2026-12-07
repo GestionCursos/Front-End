@@ -1,5 +1,5 @@
 interface Usuario {
-    uid_firebase: string;
+    authUserId: string;
     nombres: string;
     apellidos: string;
     correo: string;

@@ -1,6 +1,5 @@
-
 interface User {
-    uid_firebase: string; 
+    authUserId: string;
     nombres: string;
     apellidos: string;
     correo: string;
@@ -11,11 +10,10 @@ interface User {
     carrera: string;
     estado: string;
     url_foto: string;
-    
+
     uid?: string;
     email?: string;
     verify?: boolean;
-    token: string;
     username?: string;
     urlUserImg?: string;
 }
